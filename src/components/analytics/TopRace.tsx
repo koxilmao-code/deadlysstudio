@@ -41,22 +41,22 @@ export function TopRace({ games, total }: { games: PulseGame[]; total: number })
       <div className="mt-3 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-secondary" aria-hidden>
         {top.map((g, i) => <span key={g.id} className="h-full transition-[width] duration-700" style={{ width: `${total ? (g.playing / total) * 100 : 0}%`, background: tone(i) }} />)}
       </div>
-      <ol className="mt-5 space-y-4">
+      <ol className="mt-5 space-y-3 overflow-hidden sm:space-y-4">
         {top.map((g, i) => {
           const w = Math.max(8, (g.playing / max) * 100);
           return (
             <li key={g.id}>
               <Link to={`/games/${g.id}`} className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="truncate text-sm font-medium group-hover:underline">{g.name}</span>
+                <div className="flex min-w-0 items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate text-[13px] font-medium group-hover:underline sm:text-sm" title={g.name}><span className="mr-1.5 text-muted-foreground tabular">{i + 1}</span>{g.name}</span>
                   <Odometer value={g.playing} className="shrink-0 text-sm font-medium" />
                 </div>
-                <div className="relative mt-2 h-8">
-                  <div className="absolute left-0 top-1/2 h-2.5 -translate-y-1/2 rounded-full transition-[width] duration-700 ease-out"
+                <div className="relative mt-1.5 h-7 sm:mt-2 sm:h-8">
+                  <div className="absolute left-0 top-1/2 h-2.5 -translate-y-1/2 rounded-full transition-[width] duration-700 ease-out will-change-[width] motion-reduce:transition-none"
                     style={{ width: `calc(${w}% - 1rem)`, background: `linear-gradient(90deg, hsl(var(--secondary)), ${tone(i)})` }} />
-                  <span className="absolute top-0 h-8 w-8 overflow-hidden rounded-lg border-2 bg-secondary transition-[left] duration-700 ease-out"
-                    style={{ left: `calc(${w}% - 2rem)`, borderColor: tone(i) }}>
-                    {g.icon && <img src={g.icon} alt="" loading="lazy" className="h-full w-full object-cover" />}
+                  <span className="absolute top-0 grid h-7 w-7 place-items-center overflow-hidden rounded-lg border-2 bg-secondary text-[11px] font-semibold transition-[left] duration-700 ease-out motion-reduce:transition-none sm:h-8 sm:w-8"
+                    style={{ left: `max(0px, calc(${w}% - 2rem))`, borderColor: tone(i) }}>
+                    {g.icon ? <img src={g.icon} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : <span aria-hidden>{g.name.charAt(0).toUpperCase()}</span>}
                   </span>
                 </div>
               </Link>

@@ -1,3 +1,6 @@
 project_id = "dacxatsroympvcfuxied"
 [functions.stripe-webhook]
 verify_jwt = false
+
+[functions.devapi]
+verify_jwt = false

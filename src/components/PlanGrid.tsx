@@ -3,7 +3,11 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useSession";
-import { PLANS } from "@/data/plans";
+import { PLANS, PLAN_QUOTA } from "@/data/plans";
+import { PriceCard } from "@/components/PriceCard";
+import { ArrowRight, Crown, Eye, Sparkles, User, Zap } from "lucide-react";
+
+const ICONS: Record<string, JSX.Element> = { guest: <Eye className="h-5 w-5" />, free: <User className="h-5 w-5" />, starter: <Sparkles className="h-5 w-5" />, premium: <Zap className="h-5 w-5" />, enterprise: <Crown className="h-5 w-5" /> };
 import { Button } from "@/components/ui/button";
 
 export async function openBilling(fn: "create-checkout" | "customer-portal", plan?: string) {
@@ -23,27 +27,19 @@ export function PlanGrid({ next = "/pricing" }: { next?: string }) {
     setBusy(plan ?? fn);
     try { await openBilling(fn, plan); } catch (e) { toast.error(e instanceof Error ? e.message : "Billing unavailable"); } finally { setBusy(null); }
   };
+  const btn = (primary: boolean) => `h-12 w-full rounded-2xl text-sm font-semibold ${primary ? "" : "bg-secondary text-foreground hover:bg-secondary/80"}`;
   return (
-    <div className="grid gap-px border border-border bg-border sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid gap-6 pt-3 sm:grid-cols-2 xl:grid-cols-3">
       {PLANS.map((p) => {
         const current = session ? tier === p.tier : p.tier === "guest";
-        return (
-          <div key={p.tier} className={`flex flex-col bg-card p-6 ${p.featured ? "bg-secondary" : ""}`}>
-            <div className="flex items-center justify-between">
-              <p className="text-xs uppercase text-muted-foreground">Tier — {p.name}</p>
-              {p.featured && <span className="border border-neon px-2 py-0.5 text-[10px] uppercase text-neon">Popular</span>}
-            </div>
-            <p className="mt-4 text-4xl font-medium">{p.price}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{p.note}</p>
-            <ul className="mt-6 flex-1 space-y-2 text-sm text-muted-foreground">{p.features.map((f) => <li key={f} className="border-t border-border pt-2">{f}</li>)}</ul>
-            <div className="mt-6">
-              {current ? <Button disabled variant="outline" className="w-full">{session ? "Your plan" : "You're here"}</Button>
-                : !p.checkout ? (session ? null : <Button asChild variant="outline" className="w-full"><Link to={`/auth?next=${next}`}>Sign in free</Link></Button>)
-                : !session ? <Button asChild className="w-full"><Link to={`/auth?next=${next}`}>Get {p.name}</Link></Button>
-                : <Button className="w-full" disabled={!!busy} onClick={() => run("create-checkout", p.checkout)}>{busy === p.checkout ? "Opening…" : `Get ${p.name}`}</Button>}
-            </div>
-          </div>
-        );
+        const [quota, tag] = PLAN_QUOTA[p.tier] ?? [p.note];
+        const label = !session && p.checkout ? "Sign in to Subscribe" : `Get ${p.name}`;
+        const action = current ? <Button disabled variant="outline" className={btn(false)}>{session ? "Your plan" : "You're here"}</Button>
+          : !p.checkout ? (session ? <Button disabled variant="outline" className={btn(false)}>Included</Button> : <Button asChild variant="outline" className={btn(false)}><Link to={`/auth?next=${next}`}>Sign in free <ArrowRight /></Link></Button>)
+          : !session ? <Button asChild className={btn(!!p.featured)}><Link to={`/auth?next=${next}`}>{label} <ArrowRight /></Link></Button>
+          : <Button className={btn(!!p.featured)} disabled={!!busy} onClick={() => run("create-checkout", p.checkout)}>{busy === p.checkout ? "Opening…" : label} <ArrowRight /></Button>;
+        return <PriceCard key={p.tier} icon={ICONS[p.tier]} name={p.name} price={p.price} note={p.checkout ? `Billed monthly · Cancel anytime${p.tier === "premium" ? " · $49 on holidays" : ""}` : p.note}
+          quota={quota} quotaTag={tag} badge={p.featured ? "Most popular" : p.tier === "enterprise" ? "Best value" : undefined} featured={p.featured} features={p.features} action={action} />;
       })}
     </div>
   );

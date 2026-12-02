@@ -7,11 +7,11 @@ const GROUPS: [string, [string, string][]][] = [
   ["My games", [["", "Home"], ["analytics", "Analytics"], ["revenue", "Revenue"], ["performance", "Health"]]],
   ["Discover", [["trending", "Trending"], ["competitors", "Compare games"], ["marketplace", "Marketplace"]]],
   ["Creative", [["creative", "Thumbnails & trailers"], ["creative/icon-studio", "Icon Studio"], ["ab-tests", "A/B tests"]]],
-  ["Account", [["subscription", "Plan"]]],
+  ["Account", [["subscription", "Plan"], ["developers", "Developer API"]]],
 ];
 
 const link = ({ isActive }: { isActive: boolean }) =>
-  `whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm transition-colors ${isActive ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`;
+  `inline-flex min-h-10 shrink-0 snap-start items-center whitespace-nowrap rounded-full px-4 text-sm transition-colors lg:min-h-9 ${isActive ? "bg-foreground text-background lg:bg-card lg:text-foreground lg:ring-1 lg:ring-border" : "text-muted-foreground hover:text-foreground"}`;
 
 export default function ExchangeLayout() {
   const { session, tier, isStaff, signOut } = useSession();
@@ -31,8 +31,8 @@ export default function ExchangeLayout() {
           </div>
         </div>
       </header>
-      <div className="studio-shell grid gap-8 lg:grid-cols-[12rem_1fr] lg:py-10">
-        <nav aria-label="Dashboard" className="-mx-1 flex gap-1 overflow-x-auto py-3 lg:sticky lg:top-24 lg:mx-0 lg:flex-col lg:self-start lg:py-0">
+      <div className="studio-shell grid gap-4 overflow-x-clip md:gap-6 lg:gap-8 lg:grid-cols-[12rem_1fr] lg:py-10">
+        <nav aria-label="Dashboard" className="-mx-4 flex snap-x gap-1 overflow-x-auto px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-6 sm:px-6 lg:sticky lg:top-24 lg:mx-0 lg:flex-col lg:self-start lg:py-0">
           {GROUPS.map(([g, items]) => (
             <div key={g} className="flex gap-1 lg:mb-5 lg:flex-col">
               <p className="hidden px-3.5 pb-1 text-[11px] uppercase tracking-wider text-muted-foreground lg:block">{g}</p>

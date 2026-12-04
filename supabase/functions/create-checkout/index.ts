@@ -18,8 +18,8 @@ Deno.serve(async (req) => {
       mode: "subscription",
       client_reference_id: user.id,
       subscription_data: { metadata: { user_id: user.id } },
-      success_url: `${origin}/exchange/subscription?checkout=success`,
-      cancel_url: `${origin}/exchange/subscription?checkout=cancel`,
+      success_url: `${origin}/exchange/${plan.startsWith("api-") ? "developers" : "subscription"}?checkout=success`,
+      cancel_url: `${origin}/exchange/${plan.startsWith("api-") ? "developers" : "subscription"}?checkout=cancel`,
     });
     return json({ url: session.url });
   } catch (e) {

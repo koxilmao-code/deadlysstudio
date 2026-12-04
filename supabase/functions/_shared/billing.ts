@@ -11,6 +11,22 @@ export const PLAN_PRICES: Record<string, string> = {
   starter: "price_1UMdD7Pi82s3aVAl5imFyhJ0",
   premium: "price_1UMdD8Pi82s3aVAliJCMIYLc",
   scale: "price_1UMdD9Pi82s3aVAlIX5Nm8kO",
+  "api-starter": "price_1UixlfPi82s3aVAlSkpdnZUv",
+  "api-studio": "price_1UixlfPi82s3aVAl2Vui4DXV",
+  "api-enterprise": "price_1UixlgPi82s3aVAl75FCisDf",
+};
+
+export const API_PRODUCT_PLANS: Record<string, string> = {
+  prod_VkShhyCiIKQ1L9: "api-starter",
+  prod_VkShZCEXBKB7Iq: "api-studio",
+  prod_VkShYv8kEr2yvp: "api-enterprise",
+};
+
+export const API_PLAN_QUOTAS: Record<string, { quota: number; rpm: number }> = {
+  free: { quota: 500, rpm: 60 },
+  "api-starter": { quota: 50000, rpm: 60 },
+  "api-studio": { quota: 250000, rpm: 180 },
+  "api-enterprise": { quota: 1000000, rpm: 600 },
 };
 // "scale" is stored as the enterprise tier in the database.
 export const PRODUCT_TIERS: Record<string, "starter" | "premium" | "enterprise"> = {

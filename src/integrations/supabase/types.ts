@@ -83,6 +83,162 @@ export type Database = {
           },
         ]
       }
+      api_account_blocks: {
+        Row: {
+          created_at: string
+          reason: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          reason?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          reason?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      api_keys: {
+        Row: {
+          created_at: string
+          id: string
+          key_hash: string
+          last_used_at: string | null
+          minute_start: string
+          minute_used: number
+          monthly_quota: number
+          name: string
+          period: string
+          prefix: string
+          rate_per_minute: number
+          revoked_at: string | null
+          scopes: string[]
+          suspended: boolean
+          used: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          key_hash: string
+          last_used_at?: string | null
+          minute_start?: string
+          minute_used?: number
+          monthly_quota?: number
+          name: string
+          period?: string
+          prefix: string
+          rate_per_minute?: number
+          revoked_at?: string | null
+          scopes?: string[]
+          suspended?: boolean
+          used?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_hash?: string
+          last_used_at?: string | null
+          minute_start?: string
+          minute_used?: number
+          monthly_quota?: number
+          name?: string
+          period?: string
+          prefix?: string
+          rate_per_minute?: number
+          revoked_at?: string | null
+          scopes?: string[]
+          suspended?: boolean
+          used?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      api_requests: {
+        Row: {
+          bytes: number
+          created_at: string
+          endpoint: string
+          id: number
+          key_id: string
+          ms: number
+          status: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bytes?: number
+          created_at?: string
+          endpoint: string
+          id?: never
+          key_id: string
+          ms?: number
+          status: number
+          user_id: string
+        }
+        Update: {
+          bytes?: number
+          created_at?: string
+          endpoint?: string
+          id?: never
+          key_id?: string
+          ms?: number
+          status?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_requests_key_id_fkey"
+            columns: ["key_id"]
+            isOneToOne: false
+            referencedRelation: "api_keys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      api_subscriptions: {
+        Row: {
+          created_at: string
+          current_period_end: string
+          current_period_start: string
+          plan: string
+          status: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_period_end?: string
+          current_period_start?: string
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          current_period_end?: string
+          current_period_start?: string
+          plan?: string
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       change_logs: {
         Row: {
           action: string
@@ -651,6 +807,124 @@ export type Database = {
         }
         Relationships: []
       }
+      talent_applications: {
+        Row: {
+          applicant_id: string
+          created_at: string
+          id: string
+          job_id: string
+          message: string
+          portfolio_url: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          applicant_id: string
+          created_at?: string
+          id?: string
+          job_id: string
+          message: string
+          portfolio_url?: string | null
+          status?: string
+        }
+        Update: {
+          applicant_id?: string
+          created_at?: string
+          id?: string
+          job_id?: string
+          message?: string
+          portfolio_url?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "talent_applications_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "talent_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      talent_jobs: {
+        Row: {
+          budget: string | null
+          created_at: string
+          description: string
+          id: string
+          owner_id: string
+          role: string
+          status: string
+          studio_name: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          budget?: string | null
+          created_at?: string
+          description: string
+          id?: string
+          owner_id: string
+          role: string
+          status?: string
+          studio_name: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          budget?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          owner_id?: string
+          role?: string
+          status?: string
+          studio_name?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      talent_profiles: {
+        Row: {
+          available: boolean
+          headline: string
+          portfolio_url: string | null
+          rate: string | null
+          skills: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          available?: boolean
+          headline: string
+          portfolio_url?: string | null
+          rate?: string | null
+          skills?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          available?: boolean
+          headline?: string
+          portfolio_url?: string | null
+          rate?: string | null
+          skills?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "talent_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_dependencies: {
         Row: {
           created_at: string
@@ -940,6 +1214,18 @@ export type Database = {
       }
     }
     Functions: {
+      api_admin_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
+      api_consume: {
+        Args: { _hash: string }
+        Returns: {
+          key_id: string
+          outcome: string
+          owner: string
+          quota: number
+          scopes: string[]
+          used: number
+        }[]
+      }
       can_manage_team: { Args: { _user_id: string }; Returns: boolean }
       credit_allowance: {
         Args: {

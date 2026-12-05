@@ -1214,6 +1214,7 @@ export type Database = {
       }
     }
     Functions: {
+      _lookup_allowed: { Args: { _target: string }; Returns: boolean }
       api_admin_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       api_consume: {
         Args: { _hash: string }

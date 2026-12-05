@@ -57,6 +57,20 @@
       "when": 1796395692739,
       "tag": "0007_finish_api_metrics_and_suspension_check",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796449725105,
+      "tag": "0008_bind_privileged_lookups_to_caller",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796449741052,
+      "tag": "0009_split_metric_visibility_for_guests",
+      "breakpoints": true
     }
   ]
 }

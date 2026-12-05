@@ -5,3 +5,4 @@
 - Billing return URLs must go through the origin allowlist in `_shared/access.ts` — prevents sending paying customers to outside sites.
 - Game tracking tables (`rbx_*`) are read and written only by the `rbx` server function; the browser never queries them directly — keeps raw history private and paid ranges enforceable.
 - The rbx `poll` action only runs with the `x-job-key` header matching `internal_job_keys` (service-role only table read by the cron job) — stops outsiders from flooding tracking history.
+- Developer API quotas and FIFO free-account concurrency are atomically enforced by service-only database functions with expiring leases; shared speed policy is tested in `src/lib/api-speed.test.ts` — prevents cross-instance races and stale requests blocking an account indefinitely.

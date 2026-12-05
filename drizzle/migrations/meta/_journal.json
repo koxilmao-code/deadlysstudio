@@ -71,6 +71,13 @@
       "when": 1796449741052,
       "tag": "0009_split_metric_visibility_for_guests",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796451155894,
+      "tag": "0010_api_speed_controls_and_account_queue",
+      "breakpoints": true
     }
   ]
 }

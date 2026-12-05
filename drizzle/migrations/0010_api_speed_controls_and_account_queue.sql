@@ -1,0 +1,51 @@
+ALTER TABLE public.api_keys ADD COLUMN delay_ms integer NOT NULL DEFAULT 0 CHECK (delay_ms BETWEEN 0 AND 5000);
+CREATE TABLE public.api_monthly_usage (user_id uuid NOT NULL, period date NOT NULL, used integer NOT NULL DEFAULT 0, PRIMARY KEY(user_id, period));
+GRANT ALL ON public.api_monthly_usage TO service_role;
+ALTER TABLE public.api_monthly_usage ENABLE ROW LEVEL SECURITY;
+INSERT INTO public.api_monthly_usage(user_id,period,used) SELECT user_id,period,sum(used)::integer FROM public.api_keys GROUP BY user_id,period;
+CREATE TABLE public.api_queue (seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ticket uuid NOT NULL UNIQUE, key_id uuid NOT NULL REFERENCES public.api_keys(id) ON DELETE CASCADE, user_id uuid NOT NULL, enqueued_at timestamptz NOT NULL DEFAULT clock_timestamp(), acquired_at timestamptz);
+GRANT ALL ON public.api_queue TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE public.api_queue_seq_seq TO service_role;
+ALTER TABLE public.api_queue ENABLE ROW LEVEL SECURITY;
+CREATE INDEX api_queue_owner_idx ON public.api_queue(user_id,seq);
+CREATE OR REPLACE FUNCTION public.api_active_plan(_user uuid) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT COALESCE((SELECT plan FROM public.api_subscriptions WHERE user_id=_user AND status IN ('active','trialing') AND current_period_end > now() AND plan IN ('api-starter','api-studio','api-enterprise')), 'free'); $$;
+REVOKE ALL ON FUNCTION public.api_active_plan(uuid) FROM public,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.api_active_plan(uuid) TO service_role;
+CREATE OR REPLACE FUNCTION public.api_consume_v2(_hash text) RETURNS TABLE(outcome text,key_id uuid,owner uuid,quota integer,used integer,scopes text[],plan text,delay_ms integer) LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE k public.api_keys%ROWTYPE; p text; q integer; u integer; m date := date_trunc('month',now())::date;
+BEGIN
+ SELECT * INTO k FROM public.api_keys a WHERE a.key_hash=_hash;
+ IF NOT FOUND OR k.revoked_at IS NOT NULL THEN RETURN QUERY SELECT 'invalid'::text,NULL::uuid,NULL::uuid,0,0,ARRAY[]::text[],'free'::text,0; RETURN; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(k.user_id::text,0));
+ SELECT * INTO k FROM public.api_keys a WHERE a.id=k.id FOR UPDATE;
+ p:=public.api_active_plan(k.user_id); q:=CASE p WHEN 'api-starter' THEN 50000 WHEN 'api-studio' THEN 250000 WHEN 'api-enterprise' THEN 1000000 ELSE 500 END;
+ INSERT INTO public.api_monthly_usage(user_id,period) VALUES(k.user_id,m) ON CONFLICT DO NOTHING;
+ SELECT a.used INTO u FROM public.api_monthly_usage a WHERE a.user_id=k.user_id AND a.period=m FOR UPDATE;
+ IF k.revoked_at IS NOT NULL THEN RETURN QUERY SELECT 'invalid'::text,k.id,k.user_id,q,u,k.scopes,p,k.delay_ms; RETURN; END IF;
+ IF k.suspended OR EXISTS(SELECT 1 FROM public.api_account_blocks b WHERE b.user_id=k.user_id) THEN RETURN QUERY SELECT 'suspended'::text,k.id,k.user_id,q,u,k.scopes,p,k.delay_ms; RETURN; END IF;
+ IF u>=q THEN RETURN QUERY SELECT 'quota'::text,k.id,k.user_id,q,u,k.scopes,p,k.delay_ms; RETURN; END IF;
+ IF k.minute_start<date_trunc('minute',now()) THEN k.minute_used:=0; END IF;
+ IF k.minute_used >= (CASE p WHEN 'api-studio' THEN 180 WHEN 'api-enterprise' THEN 600 ELSE 60 END) THEN RETURN QUERY SELECT 'rate'::text,k.id,k.user_id,q,u,k.scopes,p,k.delay_ms; RETURN; END IF;
+ UPDATE public.api_monthly_usage a SET used=a.used+1 WHERE a.user_id=k.user_id AND a.period=m;
+ UPDATE public.api_keys a SET used=CASE WHEN a.period=m THEN a.used+1 ELSE 1 END,period=m,minute_used=k.minute_used+1,minute_start=date_trunc('minute',now()),last_used_at=now() WHERE a.id=k.id;
+ RETURN QUERY SELECT 'ok'::text,k.id,k.user_id,q,u+1,k.scopes,p,k.delay_ms;
+END; $$;
+REVOKE ALL ON FUNCTION public.api_consume_v2(text) FROM public,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.api_consume_v2(text) TO service_role;
+CREATE OR REPLACE FUNCTION public.api_queue_enter(_key uuid,_ticket uuid) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE k public.api_keys%ROWTYPE; first_ticket uuid;
+BEGIN
+ SELECT * INTO k FROM public.api_keys WHERE id=_key;
+ IF NOT FOUND THEN RETURN 'blocked'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(k.user_id::text,0));
+ SELECT * INTO k FROM public.api_keys WHERE id=_key;
+ IF k.revoked_at IS NOT NULL OR k.suspended OR EXISTS(SELECT 1 FROM public.api_account_blocks WHERE user_id=k.user_id) THEN RETURN 'blocked'; END IF;
+ DELETE FROM public.api_queue WHERE user_id=k.user_id AND ((acquired_at IS NULL AND enqueued_at<clock_timestamp()-interval '90 seconds') OR acquired_at<clock_timestamp()-interval '120 seconds');
+ INSERT INTO public.api_queue(ticket,key_id,user_id) VALUES(_ticket,_key,k.user_id) ON CONFLICT(ticket) DO NOTHING;
+ IF EXISTS(SELECT 1 FROM public.api_queue WHERE user_id=k.user_id AND acquired_at IS NOT NULL AND ticket<>_ticket) THEN RETURN 'waiting'; END IF;
+ SELECT ticket INTO first_ticket FROM public.api_queue WHERE user_id=k.user_id ORDER BY seq LIMIT 1;
+ IF first_ticket=_ticket THEN UPDATE public.api_queue SET acquired_at=COALESCE(acquired_at,clock_timestamp()) WHERE ticket=_ticket; RETURN 'ready'; END IF;
+ RETURN 'waiting';
+END; $$;
+REVOKE ALL ON FUNCTION public.api_queue_enter(uuid,uuid) FROM public,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.api_queue_enter(uuid,uuid) TO service_role;

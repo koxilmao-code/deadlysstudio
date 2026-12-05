@@ -105,6 +105,7 @@ export type Database = {
       api_keys: {
         Row: {
           created_at: string
+          delay_ms: number
           id: string
           key_hash: string
           last_used_at: string | null
@@ -124,6 +125,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          delay_ms?: number
           id?: string
           key_hash: string
           last_used_at?: string | null
@@ -142,6 +144,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          delay_ms?: number
           id?: string
           key_hash?: string
           last_used_at?: string | null
@@ -159,6 +162,61 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      api_monthly_usage: {
+        Row: {
+          period: string
+          used: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          period: string
+          used?: number
+          user_id: string
+        }
+        Update: {
+          period?: string
+          used?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      api_queue: {
+        Row: {
+          acquired_at: string | null
+          enqueued_at: string
+          key_id: string
+          seq: number
+          ticket: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acquired_at?: string | null
+          enqueued_at?: string
+          key_id: string
+          seq?: never
+          ticket: string
+          user_id: string
+        }
+        Update: {
+          acquired_at?: string | null
+          enqueued_at?: string
+          key_id?: string
+          seq?: never
+          ticket?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_queue_key_id_fkey"
+            columns: ["key_id"]
+            isOneToOne: false
+            referencedRelation: "api_keys"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       api_requests: {
         Row: {
@@ -1215,6 +1273,7 @@ export type Database = {
     }
     Functions: {
       _lookup_allowed: { Args: { _target: string }; Returns: boolean }
+      api_active_plan: { Args: { _user: string }; Returns: string }
       api_admin_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       api_consume: {
         Args: { _hash: string }
@@ -1226,6 +1285,23 @@ export type Database = {
           scopes: string[]
           used: number
         }[]
+      }
+      api_consume_v2: {
+        Args: { _hash: string }
+        Returns: {
+          delay_ms: number
+          key_id: string
+          outcome: string
+          owner: string
+          plan: string
+          quota: number
+          scopes: string[]
+          used: number
+        }[]
+      }
+      api_queue_enter: {
+        Args: { _key: string; _ticket: string }
+        Returns: string
       }
       can_manage_team: { Args: { _user_id: string }; Returns: boolean }
       credit_allowance: {

@@ -10,3 +10,8 @@
 - [ ] Verify owner access, role protections, and desktop/mobile dashboard layouts
 - [x] Fix Compare games: search any Roblox game, compare 2–4 side by side
 - [ ] Later update — discovery lists: Trending Now, Fastest Growing, Rising, New Releases, Upcoming, Recently Updated, Hidden Gems, Dead Games Revival, Most Consistent, Highest Retention (needs private stats), Top Earning Estimates
+- [ ] Admin API speed controls, customer/plan sections, free-account serial queue (15–90 seconds), hard 500/month cap; remove admin Tasks tab
+- [ ] Studio alerts: register Discord webhook destinations for CCU changes greater than 20%, icon/description changes, and new peak-player milestones; support Roblox integrations, verify destinations and protect against outbound-request abuse
+- [ ] Admin live request inspector: incoming endpoint, status, response time and privacy-conscious IP visibility
+- [ ] Anomaly detection: flag request spikes such as 10 to 300 RPM with throttle/suspend actions
+- [ ] Roblox Studio drop-in Luau SDK / OutrunSDK.rbxm for server-side HttpService calls; keep API keys out of client scripts

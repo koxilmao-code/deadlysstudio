@@ -15,6 +15,8 @@ import ExchangeLayout from "./pages/exchange/ExchangeLayout";
 import Overview from "./pages/exchange/Overview";
 import { AnalyticsView, Competitors, Trending } from "./pages/exchange/Insights";
 import { ABTesting, CreativeStudio, CreatorProfile, Marketplace, Subscription } from "./pages/exchange/Commerce";
+import Developers from "./pages/Developers";
+import DeveloperPortal from "./pages/exchange/DeveloperPortal";
 import NotFound from "./pages/NotFound";
 import { lazy, Suspense } from "react";
 
@@ -35,6 +37,8 @@ const App = () => (
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/review" element={<GameReview />} />
             <Route path="/jobs" element={<Jobs />} />
+            <Route path="/developers" element={<Developers />} />
+            <Route path="/developers/api" element={<Developers />} />
             <Route path="/exchange" element={<ExchangeLayout />}>
               <Route index element={<Overview />} />
               <Route path="analytics" element={<AnalyticsView mode="analytics" />} />
@@ -47,6 +51,7 @@ const App = () => (
               <Route path="creative/icon-studio" element={<Suspense fallback={null}><IconStudio /></Suspense>} />
               <Route path="ab-tests" element={<ABTesting />} />
               <Route path="subscription" element={<Subscription />} />
+              <Route path="developers" element={<DeveloperPortal />} />
               <Route path="creator/:id" element={<CreatorProfile />} />
             </Route>
             <Route path="/admin/*" element={<AdminPage />} />

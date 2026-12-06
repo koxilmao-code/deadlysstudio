@@ -828,6 +828,160 @@ export type Database = {
         }
         Relationships: []
       }
+      studio_alert_state: {
+        Row: {
+          game_id: string
+          last_ccu_alert_at: string | null
+          last_content_alert_at: string | null
+          last_description: string | null
+          last_icon_url: string | null
+          last_peak_alert_at: string | null
+          last_playing: number
+          peak_playing: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          game_id: string
+          last_ccu_alert_at?: string | null
+          last_content_alert_at?: string | null
+          last_description?: string | null
+          last_icon_url?: string | null
+          last_peak_alert_at?: string | null
+          last_playing: number
+          peak_playing: number
+          updated_at?: string
+        }
+        Update: {
+          game_id?: string
+          last_ccu_alert_at?: string | null
+          last_content_alert_at?: string | null
+          last_description?: string | null
+          last_icon_url?: string | null
+          last_peak_alert_at?: string | null
+          last_playing?: number
+          peak_playing?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_alert_state_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: true
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_webhook_config: {
+        Row: {
+          created_at: string
+          id: boolean
+          secret: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: boolean
+          secret: string
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          secret?: string
+        }
+        Relationships: []
+      }
+      studio_webhook_deliveries: {
+        Row: {
+          created_at: string
+          id: number
+          kind: string
+          status: number
+          webhook_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          kind: string
+          status: number
+          webhook_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          kind?: string
+          status?: number
+          webhook_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_webhook_deliveries_webhook_id_fkey"
+            columns: ["webhook_id"]
+            isOneToOne: false
+            referencedRelation: "studio_webhooks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      studio_webhooks: {
+        Row: {
+          created_at: string
+          deliveries: number
+          enabled: boolean
+          failures: number
+          game_id: string
+          id: string
+          last_delivered_at: string | null
+          last_error: string | null
+          last_status: number | null
+          updated_at: string
+          url_ciphertext: string
+          url_mask: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          deliveries?: number
+          enabled?: boolean
+          failures?: number
+          game_id: string
+          id?: string
+          last_delivered_at?: string | null
+          last_error?: string | null
+          last_status?: number | null
+          updated_at?: string
+          url_ciphertext: string
+          url_mask: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          deliveries?: number
+          enabled?: boolean
+          failures?: number
+          game_id?: string
+          id?: string
+          last_delivered_at?: string | null
+          last_error?: string | null
+          last_status?: number | null
+          updated_at?: string
+          url_ciphertext?: string
+          url_mask?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_webhooks_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscriptions: {
         Row: {
           created_at: string
@@ -873,6 +1027,7 @@ export type Database = {
           job_id: string
           message: string
           portfolio_url: string | null
+          rate: string | null
           status: string
         }
         ComputedFields: never
@@ -883,6 +1038,7 @@ export type Database = {
           job_id: string
           message: string
           portfolio_url?: string | null
+          rate?: string | null
           status?: string
         }
         Update: {
@@ -892,6 +1048,7 @@ export type Database = {
           job_id?: string
           message?: string
           portfolio_url?: string | null
+          rate?: string | null
           status?: string
         }
         Relationships: [
@@ -907,71 +1064,144 @@ export type Database = {
       talent_jobs: {
         Row: {
           budget: string | null
+          closed_at: string | null
           created_at: string
           description: string
           id: string
+          minimum_budget: number
           owner_id: string
+          payment_method: string
           role: string
           status: string
           studio_name: string
           title: string
+          tools: string[]
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           budget?: string | null
+          closed_at?: string | null
           created_at?: string
           description: string
           id?: string
+          minimum_budget?: number
           owner_id: string
+          payment_method?: string
           role: string
           status?: string
           studio_name: string
           title: string
+          tools?: string[]
           updated_at?: string
         }
         Update: {
           budget?: string | null
+          closed_at?: string | null
           created_at?: string
           description?: string
           id?: string
+          minimum_budget?: number
           owner_id?: string
+          payment_method?: string
           role?: string
           status?: string
           studio_name?: string
           title?: string
+          tools?: string[]
           updated_at?: string
+        }
+        Relationships: []
+      }
+      talent_portfolio_items: {
+        Row: {
+          created_at: string
+          description: string | null
+          external_url: string | null
+          id: string
+          kind: string
+          media_path: string | null
+          position: number
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          external_url?: string | null
+          id?: string
+          kind: string
+          media_path?: string | null
+          position?: number
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          external_url?: string | null
+          id?: string
+          kind?: string
+          media_path?: string | null
+          position?: number
+          title?: string
+          user_id?: string
         }
         Relationships: []
       }
       talent_profiles: {
         Row: {
+          availability: string
           available: boolean
+          contact_method: string | null
+          contact_value: string | null
           headline: string
           portfolio_url: string | null
           rate: string | null
+          roblox_user_id: number | null
+          roblox_username: string | null
           skills: string[]
+          tools: string[]
           updated_at: string
           user_id: string
+          verified_at: string | null
+          verified_by: string | null
         }
         ComputedFields: never
         Insert: {
+          availability?: string
           available?: boolean
+          contact_method?: string | null
+          contact_value?: string | null
           headline: string
           portfolio_url?: string | null
           rate?: string | null
+          roblox_user_id?: number | null
+          roblox_username?: string | null
           skills?: string[]
+          tools?: string[]
           updated_at?: string
           user_id: string
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Update: {
+          availability?: string
           available?: boolean
+          contact_method?: string | null
+          contact_value?: string | null
           headline?: string
           portfolio_url?: string | null
           rate?: string | null
+          roblox_user_id?: number | null
+          roblox_username?: string | null
           skills?: string[]
+          tools?: string[]
           updated_at?: string
           user_id?: string
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Relationships: [
           {
@@ -979,6 +1209,51 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: true
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      talent_reviews: {
+        Row: {
+          comment: string
+          communication: number
+          created_at: string
+          id: string
+          job_id: string
+          pays_on_time: boolean
+          rating: number
+          reviewer_id: string
+          studio_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment: string
+          communication: number
+          created_at?: string
+          id?: string
+          job_id: string
+          pays_on_time: boolean
+          rating: number
+          reviewer_id: string
+          studio_id: string
+        }
+        Update: {
+          comment?: string
+          communication?: number
+          created_at?: string
+          id?: string
+          job_id?: string
+          pays_on_time?: boolean
+          rating?: number
+          reviewer_id?: string
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "talent_reviews_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "talent_jobs"
             referencedColumns: ["id"]
           },
         ]
@@ -1316,6 +1591,20 @@ export type Database = {
         Args: { _uid: string }
         Returns: Database["public"]["Enums"]["plan_tier"]
       }
+      evaluate_studio_alerts: {
+        Args: {
+          _description: string
+          _icon_url: string
+          _playing: number
+          _universe_id: number
+        }
+        Returns: {
+          destination: string
+          events: string[]
+          game_name: string
+          webhook_id: string
+        }[]
+      }
       get_credit_usage: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1337,6 +1626,23 @@ export type Database = {
         Returns: boolean
       }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      list_studio_webhooks: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          deliveries: number
+          enabled: boolean
+          external_game_id: string
+          failures: number
+          game_id: string
+          game_name: string
+          id: string
+          last_delivered_at: string
+          last_error: string
+          last_status: number
+          url_mask: string
+        }[]
+      }
       list_team_accounts: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1346,14 +1652,23 @@ export type Database = {
         }[]
       }
       rbx_pulse: { Args: Record<PropertyKey, never>; Returns: Json }
+      record_studio_delivery: {
+        Args: { _kind: string; _status: number; _webhook_id: string }
+        Returns: undefined
+      }
       request_creative_revision: {
         Args: { _note: string; _request_id: string }
         Returns: undefined
+      }
+      save_studio_webhook: {
+        Args: { _game_id: string; _url: string }
+        Returns: string
       }
       set_team_role: {
         Args: { _role: string; _user_id: string }
         Returns: undefined
       }
+      studio_webhook_url: { Args: { _id: string }; Returns: string }
       submit_creative_request: {
         Args: {
           _brief: Json
@@ -1382,6 +1697,32 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "creative_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      submit_studio_review: {
+        Args: {
+          _comment: string
+          _communication: number
+          _job_id: string
+          _pays_on_time: boolean
+          _rating: number
+        }
+        Returns: {
+          comment: string
+          communication: number
+          created_at: string
+          id: string
+          job_id: string
+          pays_on_time: boolean
+          rating: number
+          reviewer_id: string
+          studio_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "talent_reviews"
           isOneToOne: true
           isSetofReturn: false
         }

@@ -71,11 +71,45 @@ async function fetchLive(ids: number[]) {
   }));
 }
 
+type AlertCandidate = { webhook_id: string; destination: string; game_name: string; events: string[] };
+
+/** Runs inside the existing telemetry write: no separate alert schedule or polling loop. */
+async function dispatchStudioAlerts(game: any) {
+  const c = db();
+  const { data, error } = await c.rpc("evaluate_studio_alerts", {
+    _universe_id: game.universe_id,
+    _playing: game.playing,
+    _icon_url: game.icon_url,
+    _description: game.description ?? "",
+  });
+  if (error) { console.error("alert evaluation", error.message); return; }
+  for (const alert of (data ?? []) as AlertCandidate[]) {
+    let status = 0;
+    try {
+      const response = await fetch(alert.destination, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: "Outrun Studio Alerts",
+          embeds: [{ title: alert.game_name, description: alert.events.join("\n").slice(0, 3500), color: 0x3b82f6, footer: { text: "Outrun Services" } }],
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      status = response.status;
+      await response.arrayBuffer();
+    } catch { /* Network failures are counted without exposing the destination. */ }
+    await c.rpc("record_studio_delivery", { _webhook_id: alert.webhook_id, _kind: alert.events.join(", ").slice(0, 40), _status: status });
+  }
+}
+
 async function record(live: any[]) {
   const c = db();
   const now = new Date().toISOString();
-  await c.from("rbx_universes").upsert(live.map((g) => ({ ...universeRow(g), last_polled: now })));
-  await c.from("rbx_snapshots").insert(live.map((g) => ({ universe_id: g.universe_id, playing: g.playing, visits: g.visits, favorites: g.favorites, up_votes: g.up_votes, down_votes: g.down_votes })));
+  const { error: upsertError } = await c.from("rbx_universes").upsert(live.map((g) => ({ ...universeRow(g), last_polled: now })));
+  if (upsertError) throw upsertError;
+  const { error: snapshotError } = await c.from("rbx_snapshots").insert(live.map((g) => ({ universe_id: g.universe_id, playing: g.playing, visits: g.visits, favorites: g.favorites, up_votes: g.up_votes, down_votes: g.down_votes })));
+  if (snapshotError) throw snapshotError;
+  for (const game of live) await dispatchStudioAlerts(game);
 }
 
 type PulseGame = { id: number; name: string; creator: string | null; icon: string | null; genre: string | null; created: string | null; playing: number; prior: number | null };

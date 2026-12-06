@@ -78,6 +78,13 @@
       "when": 1796451155894,
       "tag": "0010_api_speed_controls_and_account_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796540258958,
+      "tag": "0011_studio_alerts_and_talent_exchange",
+      "breakpoints": true
     }
   ]
 }

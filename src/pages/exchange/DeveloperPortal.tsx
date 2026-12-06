@@ -11,6 +11,7 @@ import { API_PLANS } from "@/data/plans";
 import { devapi, usagePct } from "@/lib/devapi";
 import { useSession } from "@/hooks/useSession";
 import { PageHead, Panel, SignInPrompt } from "./kit";
+import StudioAlerts from "@/components/StudioAlerts";
 
 type ApiKey = {
   id: string; name: string; prefix: string; scopes: string[]; monthly_quota: number; used: number;
@@ -121,6 +122,8 @@ export default function DeveloperPortal() {
           </article>)}
         </div>
       </Panel>
+
+      <StudioAlerts />
 
       <Panel title="Recent requests" className="mt-6">
         {!data?.recent.length ? <div className="py-6 text-center"><Activity className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-3 text-sm text-muted-foreground">Your latest API requests will appear here.</p></div> : <div className="space-y-2">{data.recent.map((request, index) => <div key={`${request.created_at}-${index}`} className="grid gap-1 rounded-xl bg-background p-3 text-xs sm:grid-cols-[1fr_4rem_5rem_9rem] sm:items-center"><code className="break-all">{request.endpoint}</code><span className={request.status >= 400 ? "text-destructive" : "text-up"}>{request.status}</span><span className="tabular text-muted-foreground">{request.ms} ms</span><span className="text-muted-foreground">{new Date(request.created_at).toLocaleString()}</span></div>)}</div>}

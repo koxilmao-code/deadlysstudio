@@ -122,6 +122,12 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("admin_stats") }),
   z.object({ action: z.literal("suspend"), id: z.string().uuid(), suspended: z.boolean() }),
   z.object({ action: z.literal("suspend_account"), user_id: z.string().uuid(), suspended: z.boolean(), reason: z.string().trim().max(200).optional() }),
+  z.object({ action: z.literal("alerts_list") }),
+  z.object({ action: z.literal("alert_save"), game_id: z.string().uuid(), url: z.string().trim().min(20).max(500) }),
+  z.object({ action: z.literal("alert_toggle"), id: z.string().uuid(), enabled: z.boolean() }),
+  z.object({ action: z.literal("alert_delete"), id: z.string().uuid() }),
+  z.object({ action: z.literal("alert_test"), id: z.string().uuid() }),
+  z.object({ action: z.literal("talent_verify"), user_id: z.string().uuid(), verified: z.boolean() }),
 ]);
 const KEY_COLS = "id,name,prefix,scopes,monthly_quota,used,period,revoked_at,suspended,last_used_at,created_at";
 
@@ -171,7 +177,43 @@ async function serveDashboard(req: Request) {
     const { error } = await db.from("api_keys").update({ revoked_at: new Date().toISOString() }).eq("id", body.id).eq("user_id", uid).is("revoked_at", null);
     return error ? json({ error: "Could not revoke" }, 500) : json({ ok: true });
   }
+  if (body.action === "alerts_list") {
+    const { data, error } = await db.rpc("list_studio_webhooks");
+    return error ? json({ error: "Could not load Studio Alerts" }, 500) : json({ alerts: data ?? [] });
+  }
+  if (body.action === "alert_save") {
+    const { data, error } = await db.rpc("save_studio_webhook", { _game_id: body.game_id, _url: body.url });
+    return error ? json({ error: error.message }, 400) : json({ ok: true, mask: data });
+  }
+  if (body.action === "alert_toggle" || body.action === "alert_delete") {
+    const result = body.action === "alert_toggle"
+      ? await db.from("studio_webhooks").update({ enabled: body.enabled, last_error: null, updated_at: new Date().toISOString() }).eq("id", body.id).eq("user_id", uid).select("id")
+      : await db.from("studio_webhooks").delete().eq("id", body.id).eq("user_id", uid).select("id");
+    if (result.error || !result.data?.length) return json({ error: "Alert destination not found" }, 404);
+    return json({ ok: true });
+  }
+  if (body.action === "alert_test") {
+    const { data: hook } = await db.from("studio_webhooks").select("id").eq("id", body.id).eq("user_id", uid).maybeSingle();
+    if (!hook) return json({ error: "Alert destination not found" }, 404);
+    const { data: destination } = await db.rpc("studio_webhook_url", { _id: hook.id });
+    if (!destination) return json({ error: "Alert destination is unavailable" }, 400);
+    let status = 0;
+    try {
+      const result = await fetch(destination, {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({ username: "Outrun Studio Alerts", embeds: [{ title: "Outrun test alert", description: "Your Studio Discord Webhook is connected. Game alerts will arrive here.", color: 0x3b82f6 }] }),
+      });
+      status = result.status;
+      await result.arrayBuffer();
+    } catch { /* Count the failed test without exposing the private URL. */ }
+    await db.rpc("record_studio_delivery", { _webhook_id: hook.id, _kind: "Test alert", _status: status });
+    return status >= 200 && status < 300 ? json({ ok: true, status }) : json({ error: status ? `Discord returned HTTP ${status}` : "Discord could not be reached", status }, 400);
+  }
   if (!admin) return json({ error: "Forbidden" }, 403);
+  if (body.action === "talent_verify") {
+    const { error } = await db.from("talent_profiles").update({ verified_at: body.verified ? new Date().toISOString() : null, verified_by: body.verified ? uid : null }).eq("user_id", body.user_id);
+    return error ? json({ error: "Could not update creator verification" }, 500) : json({ ok: true });
+  }
   if (body.action === "suspend") {
     const { error } = await db.from("api_keys").update({ suspended: body.suspended }).eq("id", body.id);
     return error ? json({ error: "Could not update" }, 500) : json({ ok: true });
@@ -183,13 +225,18 @@ async function serveDashboard(req: Request) {
     return error ? json({ error: "Could not update account" }, 500) : json({ ok: true });
   }
 
-  const [{ data: metrics, error }, { data: keys }, { data: blocks }] = await Promise.all([
+  const [{ data: metrics, error }, { data: keys }, { data: blocks }, { data: alertUsage }] = await Promise.all([
     db.rpc("api_admin_metrics"),
     db.from("api_keys").select(KEY_COLS + ",user_id").order("used", { ascending: false }).limit(200),
     db.from("api_account_blocks").select("user_id,reason,created_at"),
+    db.from("studio_webhooks").select("user_id,game_id,deliveries,failures,enabled,last_delivered_at,games(name)").order("deliveries", { ascending: false }).limit(200),
   ]);
   if (error) return json({ error: "Could not load usage" }, 500);
-  return json({ ...metrics, keys: keys ?? [], blocks: blocks ?? [] });
+  return json({
+    ...metrics, keys: keys ?? [], blocks: blocks ?? [], alertUsage: alertUsage ?? [],
+    alertTotal: (alertUsage ?? []).reduce((sum, hook) => sum + hook.deliveries, 0),
+    alertFailures: (alertUsage ?? []).reduce((sum, hook) => sum + hook.failures, 0),
+  });
 }
 
 Deno.serve(async (req) => {

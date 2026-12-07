@@ -1027,6 +1027,7 @@ export type Database = {
           job_id: string
           message: string
           portfolio_url: string | null
+          profile_snapshot: NonNullable<Json>
           rate: string | null
           status: string
         }
@@ -1038,6 +1039,7 @@ export type Database = {
           job_id: string
           message: string
           portfolio_url?: string | null
+          profile_snapshot?: NonNullable<Json>
           rate?: string | null
           status?: string
         }
@@ -1048,6 +1050,7 @@ export type Database = {
           job_id?: string
           message?: string
           portfolio_url?: string | null
+          profile_snapshot?: NonNullable<Json>
           rate?: string | null
           status?: string
         }

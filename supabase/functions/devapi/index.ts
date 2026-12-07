@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { z } from "npm:zod@3.23.8";
 import { parseGameId } from "../_shared/report-access.ts";
+import { withApiLane, LaneError } from "../_shared/api-queue.ts";
+import { validKeyDelay, monthlyQuota } from "../_shared/api-speed.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +18,7 @@ const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =
 
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 const sha = async (value: string) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
-const mint = () => "outrun_live_" + btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" }[c]!));
+const mint = () => "outrun_live_" + btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 
 const PLANS: Record<string, { quota: number; rpm: number; keys: number | null }> = {
   free: { quota: 500, rpm: 60, keys: 1 },
@@ -31,6 +33,7 @@ async function rbx(body: unknown) {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: ANON, Authorization: `Bearer ${ANON}` },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(12000),
   });
   return { status: response.status, body: await response.json() };
 }
@@ -50,7 +53,7 @@ async function serveApi(req: Request, key: string) {
   const endpoint = route
     ? `/v1/games/${route[1] === "top" || route[1] === "trending" ? route[1] : "{id}" + (route[1] === "game" ? "" : "/" + route[1])}`
     : path.slice(0, 80);
-  const { data: consumed, error: consumeError } = await db.rpc("api_consume", { _hash: await sha(key) });
+  const { data: consumed, error: consumeError } = await db.rpc("api_consume_v2", { _hash: await sha(key) });
   if (consumeError) return json({ error: { code: "internal_error", message: "Could not validate the API key." } }, 500);
   const current = consumed?.[0];
   const log = async (status: number, bytes = 0) => {
@@ -87,6 +90,18 @@ async function serveApi(req: Request, key: string) {
     return json({ error: { code: "insufficient_scope", message: `This key needs ${requiredScope}.` } }, 403, headers);
   }
 
+  const ticket = crypto.randomUUID();
+  try {
+  return await withApiLane({
+    plan: current.plan, delay: current.delay_ms, signal: req.signal,
+    enter: async () => {
+      const { data, error } = await db.rpc("api_queue_enter", { _key: current.key_id, _ticket: ticket });
+      if (error) throw error;
+      return data;
+    },
+    release: async () => { await db.from("api_queue").delete().eq("ticket", ticket).eq("key_id", current.key_id); },
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  }, async () => {
   let result: { status: number; body: any };
   if (name === "top" || name === "trending") {
     result = await rbx({ action: "pulse" });
@@ -127,6 +142,12 @@ async function serveApi(req: Request, key: string) {
   const text = JSON.stringify(result.body);
   await log(result.status, new TextEncoder().encode(text).byteLength);
   return new Response(text, { status: result.status, headers: { ...cors, ...headers, "Content-Type": "application/json" } });
+  });
+  } catch (error) {
+    const status = error instanceof LaneError ? error.code === "suspended" ? 403 : 429 : 502;
+    await log(status);
+    return json({ error: { code: error instanceof LaneError ? error.code : "upstream_error", message: error instanceof LaneError ? "Request queue unavailable. Try again shortly." : "The game service is temporarily unavailable." } }, status, { ...headers, "Retry-After": "15" });
+  }
 }
 
 const Body = z.discriminatedUnion("action", [
@@ -139,6 +160,7 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("revoke"), id: z.string().uuid() }),
   z.object({ action: z.literal("admin_stats") }),
   z.object({ action: z.literal("suspend"), id: z.string().uuid(), suspended: z.boolean() }),
+  z.object({ action: z.literal("speed"), id: z.string().uuid(), delay_ms: z.number().refine(validKeyDelay, "Delay must be an integer from 0 to 5000 ms") }),
   z.object({ action: z.literal("suspend_account"), user_id: z.string().uuid(), suspended: z.boolean(), reason: z.string().trim().max(200).optional() }),
   z.object({ action: z.literal("alerts_list") }),
   z.object({ action: z.literal("alert_save"), game_id: z.string().uuid(), url: z.string().trim().min(20).max(500) }),
@@ -147,7 +169,7 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("alert_test"), id: z.string().uuid() }),
   z.object({ action: z.literal("talent_verify"), user_id: z.string().uuid(), verified: z.boolean() }),
 ]);
-const KEY_COLS = "id,name,prefix,scopes,monthly_quota,used,period,revoked_at,suspended,last_used_at,created_at";
+const KEY_COLS = "id,name,prefix,scopes,monthly_quota,used,period,revoked_at,suspended,last_used_at,created_at,delay_ms";
 
 async function serveDashboard(req: Request) {
   const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
@@ -160,22 +182,24 @@ async function serveDashboard(req: Request) {
   const { data: admin } = await db.rpc("can_manage_team", { _user_id: uid });
 
   if (body.action === "list") {
-    const [{ data: keys }, { data: recent }, { data: subscription }, { data: block }] = await Promise.all([
+    const [{ data: keys }, { data: recent }, { data: plan }, { data: block }, { data: usage }] = await Promise.all([
       db.from("api_keys").select(KEY_COLS).eq("user_id", uid).order("created_at", { ascending: false }),
       db.from("api_requests").select("endpoint,status,ms,created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(20),
-      db.from("api_subscriptions").select("plan,current_period_end").eq("user_id", uid).maybeSingle(),
+      db.rpc("api_active_plan", { _user: uid }),
       db.from("api_account_blocks").select("user_id").eq("user_id", uid).maybeSingle(),
+      db.from("api_monthly_usage").select("used").eq("user_id", uid).eq("period", new Date().toISOString().slice(0,7) + "-01").maybeSingle(),
     ]);
-    return json({ keys: keys ?? [], recent: recent ?? [], plan: subscription?.plan ?? "free", periodEnd: subscription?.current_period_end ?? null, blocked: !!block });
+    const config = PLANS[plan ?? "free"] ?? PLANS.free;
+    return json({ keys: (keys ?? []).map(k => ({ ...k, monthly_quota: config.quota, used: k.period === new Date().toISOString().slice(0,7) + "-01" ? k.used : 0 })), recent: recent ?? [], plan: plan ?? "free", monthlyUsed: usage?.used ?? 0, periodEnd: null, blocked: !!block });
   }
   if (body.action === "create") {
-    const [{ count }, { data: subscription }, { data: block }] = await Promise.all([
+    const [{ count }, { data: activePlan }, { data: block }] = await Promise.all([
       db.from("api_keys").select("id", { count: "exact", head: true }).eq("user_id", uid).is("revoked_at", null),
-      db.from("api_subscriptions").select("plan").eq("user_id", uid).maybeSingle(),
+      db.rpc("api_active_plan", { _user: uid }),
       db.from("api_account_blocks").select("user_id").eq("user_id", uid).maybeSingle(),
     ]);
     if (block) return json({ error: "API access for this account is suspended." }, 403);
-    const plan = PLANS[subscription?.plan ?? "free"] ? subscription?.plan ?? "free" : "free";
+    const plan = PLANS[activePlan ?? "free"] ? activePlan ?? "free" : "free";
     const config = PLANS[plan];
     if (config.keys !== null && (count ?? 0) >= config.keys) return json({ error: `Your plan allows ${config.keys} active key${config.keys > 1 ? "s" : ""}. Revoke one first or upgrade.` }, 403);
     const key = mint();
@@ -228,6 +252,10 @@ async function serveDashboard(req: Request) {
     return status >= 200 && status < 300 ? json({ ok: true, status }) : json({ error: status ? `Discord returned HTTP ${status}` : "Discord could not be reached", status }, 400);
   }
   if (!admin) return json({ error: "Forbidden" }, 403);
+  if (body.action === "speed") {
+    const { data, error } = await db.from("api_keys").update({ delay_ms: body.delay_ms }).eq("id", body.id).is("revoked_at", null).select("id");
+    return error ? json({ error: "Could not change key speed" }, 500) : !data?.length ? json({ error: "Active key not found" }, 404) : json({ ok: true });
+  }
   if (body.action === "talent_verify") {
     const { error } = await db.from("talent_profiles").update({ verified_at: body.verified ? new Date().toISOString() : null, verified_by: body.verified ? uid : null }).eq("user_id", body.user_id);
     return error ? json({ error: "Could not update creator verification" }, 500) : json({ ok: true });
@@ -243,15 +271,24 @@ async function serveDashboard(req: Request) {
     return error ? json({ error: "Could not update account" }, 500) : json({ ok: true });
   }
 
-  const [{ data: metrics, error }, { data: keys }, { data: blocks }, { data: alertUsage }] = await Promise.all([
+  const [{ data: metrics, error }, { data: keys }, { data: blocks }, { data: alertUsage }, { data: profiles }, { data: subscriptions }, { data: usages }, { data: queue }] = await Promise.all([
     db.rpc("api_admin_metrics"),
     db.from("api_keys").select(KEY_COLS + ",user_id").order("used", { ascending: false }).limit(200),
     db.from("api_account_blocks").select("user_id,reason,created_at"),
     db.from("studio_webhooks").select("user_id,game_id,deliveries,failures,enabled,last_delivered_at,games(name)").order("deliveries", { ascending: false }).limit(200),
+    db.from("profiles").select("id,display_name"),
+    db.from("api_subscriptions").select("user_id,plan,status,current_period_end"),
+    db.from("api_monthly_usage").select("user_id,used").eq("period", new Date().toISOString().slice(0,7) + "-01"),
+    db.from("api_queue").select("user_id,acquired_at,enqueued_at").gte("enqueued_at", new Date(Date.now()-120000).toISOString()),
   ]);
   if (error) return json({ error: "Could not load usage" }, 500);
+  const customers = (profiles ?? []).map(p => {
+    const sub = subscriptions?.find(s => s.user_id===p.id);
+    const plan = sub && ["active","trialing"].includes(sub.status) && new Date(sub.current_period_end).getTime()>Date.now() && PLANS[sub.plan] ? sub.plan : "free";
+    return { user_id:p.id, name:p.display_name, plan, used:usages?.find(u=>u.user_id===p.id)?.used ?? 0, quota:monthlyQuota(plan), waiting:queue?.filter(q=>q.user_id===p.id && !q.acquired_at).length ?? 0, running:queue?.filter(q=>q.user_id===p.id && q.acquired_at).length ?? 0 };
+  });
   return json({
-    ...metrics, keys: keys ?? [], blocks: blocks ?? [], alertUsage: alertUsage ?? [],
+    ...metrics, keys: keys ?? [], customers, blocks: blocks ?? [], alertUsage: alertUsage ?? [],
     alertTotal: (alertUsage ?? []).reduce((sum, hook) => sum + hook.deliveries, 0),
     alertFailures: (alertUsage ?? []).reduce((sum, hook) => sum + hook.failures, 0),
   });

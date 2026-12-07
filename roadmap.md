@@ -1,5 +1,13 @@
 # Roadmap
 
+## Current delivery
+- [ ] Finish admin API customer grouping, speed sliders, bounded free queue, quota checks, and remove Tasks navigation
+- [ ] Publish Talent directory and searchable jobs in main navigation
+- [ ] Finish creator profile and multi-format portfolio editing
+- [ ] Finish job posting, applications, applicant management, and completed-job studio reviews
+- [ ] Add manual staff creator verification; leave automatic Roblox linking pending external setup
+- [ ] Verify real signed-in workflows and phone/tablet layouts
+
 - [x] Fix only the ten selected December 7 security findings; verify protections and update their statuses
 - [x] Landing page + shared site chrome redesign (live charts from real tracked-game data, left menu spacing on every public page, rounded dashboard panels)
 - [x] Game page: Overview (default) / Advanced / People views, remembered across visits

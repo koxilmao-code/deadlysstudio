@@ -99,6 +99,20 @@
       "when": 1796624264462,
       "tag": "0013_secure_trending_feed_and_review_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796625573068,
+      "tag": "0014_finish_talent_hiring_and_api_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796625619372,
+      "tag": "0015_enable_hired_applications_and_profile_validation",
+      "breakpoints": true
     }
   ]
 }

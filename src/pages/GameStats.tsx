@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Gauge, SlidersHorizontal, Users } from "lucide-react";
 import { PublicFooter, PublicHeader } from "@/components/PublicChrome";
 import { GameSearch } from "@/components/GameSearch";
@@ -39,8 +39,8 @@ export default function GameStats() {
   const [view, setView] = useState<View>(readView);
   const valid = Number.isInteger(id) && id > 0;
   const q = useQuery({
-    queryKey: ["rbx", id, range], queryFn: () => fetchReport(id, range), enabled: valid,
-    refetchInterval: 120_000, retry: 1, placeholderData: keepPreviousData,
+    queryKey: ["rbx", id, range, session?.user.id, tier], queryFn: () => fetchReport(id, range), enabled: valid,
+    refetchInterval: 120_000, retry: 1,
   });
 
   useEffect(() => { try { localStorage.setItem(VIEW_KEY, view); } catch { /* storage blocked */ } }, [view]);

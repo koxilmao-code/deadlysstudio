@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { z } from "npm:zod@3.23.8";
+import { parseGameId } from "../_shared/report-access.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -96,14 +97,31 @@ async function serveApi(req: Request, key: string) {
       await log(400);
       return json({ error: { code: "bad_request", message: "range must be 24h, 7d or 30d." } }, 400, headers);
     }
-    result = await rbx({ action: "game", id: Number(match![1]), range: name === "history" ? range : "24h" });
+    const id = parseGameId(match?.[1]);
+    if (id === null) {
+      await log(400);
+      return json({ error: { code: "bad_request", message: "Use a positive numeric universe ID." } }, 400, headers);
+    }
+    if (name === "history") {
+      const { data: tracked, error: trackedError } = await db.from("rbx_universes").select("universe_id").eq("universe_id", id).maybeSingle();
+      if (trackedError) throw trackedError;
+      if (!tracked) {
+        await log(404);
+        return json({ error: { code: "not_found", message: "No tracked history exists for this game." } }, 404, headers);
+      }
+      const days = range === "24h" ? 1 : range === "7d" ? 7 : 30;
+      const { data: history, error } = await db.from("rbx_snapshots").select("captured_at,playing,visits,favorites,up_votes,down_votes").eq("universe_id", id).gte("captured_at", new Date(Date.now() - days * 86400000).toISOString()).order("captured_at").limit(5000);
+      if (error) throw error;
+      result = { status: 200, body: { id, range, data: history ?? [] } };
+    } else {
+    result = await rbx({ action: "game", id, range: "24h" });
     if (result.status === 200) {
       const game = result.body.game;
-      result.body = name === "history" ? { id: game.universe_id, range, data: result.body.history }
-        : name === "stats" ? { id: game.universe_id, players: game.playing, visits: game.visits, favorites: game.favorites, up_votes: game.up_votes, down_votes: game.down_votes, rank: result.body.rank ?? null }
+      result.body = name === "stats" ? { id: game.universe_id, players: game.playing, visits: game.visits, favorites: game.favorites, up_votes: game.up_votes, down_votes: game.down_votes, rank: result.body.rank ?? null }
         : { id: game.universe_id, name: game.name, creator: game.creator_name, description: game.description, icon: game.icon_url, tracked_since: result.body.trackedSince };
     } else {
       result.body = { error: { code: result.status === 404 ? "not_found" : "upstream_error", message: result.body?.error ?? "Failed" } };
+    }
     }
   }
   const text = JSON.stringify(result.body);

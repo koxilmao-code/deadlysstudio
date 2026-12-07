@@ -15,7 +15,12 @@ Deno.serve(async (req) => {
     const parsed = Body.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return response({ error: "Invalid portfolio item" }, 400);
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-    const { data: item } = await db.from("talent_portfolio_items").select("media_path").eq("id", parsed.data.id).maybeSingle();
+    const viewer = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+      auth: { persistSession: false },
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+    });
+    // Respect the same owner/public-profile policy before issuing a signed link.
+    const { data: item } = await viewer.from("talent_portfolio_items").select("media_path").eq("id", parsed.data.id).maybeSingle();
     if (!item?.media_path) return response({ error: "Media not found" }, 404);
     const { data, error } = await db.storage.from("talent-media").createSignedUrl(item.media_path, 3600);
     if (error || !data?.signedUrl) return response({ error: "Could not prepare media" }, 500);

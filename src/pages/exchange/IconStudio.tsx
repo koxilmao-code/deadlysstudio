@@ -13,6 +13,7 @@ import {
 } from "@/lib/iconStudio";
 import { exportIcon, renderIcon, type Source } from "@/lib/iconRender";
 import { deliverFile } from "@/lib/download";
+import { supabase } from "@/integrations/supabase/client";
 
 const NEXT = "/exchange/creative/icon-studio";
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -141,21 +142,35 @@ function Editor({ advanced }: { advanced: boolean }) {
     setSaved(next); localStorage.setItem(SAVED_KEY, JSON.stringify(next));
   };
 
+  const requestExport = async (action: "single" | "pack", exportSize: number): Promise<Blob> => {
+    if (!source) throw new Error("Upload your icon first.");
+    const form = new FormData();
+    // Send only the unmodified base image; the server renders every overlay.
+    const base = await exportIcon(source, { ...BASE, glass: "none", text: "", dim: 0, shadowBlur: 0, shadowOffset: 0 }, 1024, "png");
+    form.append("image", base, "icon.png");
+    form.append("settings", JSON.stringify({ action, format: fmt, size: exportSize, design: d }));
+    const { data, error } = await supabase.functions.invoke<Blob>("icon-export", { body: form });
+    if (error) {
+      const response = (error as { context?: Response }).context;
+      const body = response ? await response.json().catch(() => null) : null;
+      throw new Error(body?.error ?? "Could not export icon. Please try again.");
+    }
+    if (!(data instanceof Blob)) throw new Error("Could not download export.");
+    return data;
+  };
+
   const exportOne = async () => {
     if (!source) return toast.error("Upload your icon first.");
     const s = advanced ? size : 512;
     setBusy(true);
-    try { await deliverFile(await exportIcon(source, d, s, fmt), exportName(d.text, fmt)); }
+    try { await deliverFile(await requestExport("single", s), exportName(d.text, fmt)); }
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   const buildPack = async () => {
     if (!advanced || !source) return;
     setBusy(true); setPack(null);
     try {
-      const { default: JSZip } = await import("jszip");
-      const zip = new JSZip();
-      for (const [i, t] of COUNTDOWN_STAGES.entries()) zip.file(exportName(t, fmt, i), await exportIcon(source, { ...d, text: t }, size, fmt));
-      setPack(await zip.generateAsync({ type: "blob", compression: "STORE" }));
+      setPack(await requestExport("pack", size));
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
 

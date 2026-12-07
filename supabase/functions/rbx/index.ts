@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { z } from "npm:zod@3.23.8";
 import { meetsTier } from "../_shared/access.ts";
+import { protectedMetrics } from "../_shared/report-access.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -14,7 +15,8 @@ const GATED_RANGES = new Set(["90d", "1y"]);
 
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("search"), q: z.string().trim().min(1).max(200) }),
-  z.object({ action: z.literal("game"), id: z.coerce.number().int().positive(), range: z.enum(["24h", "7d", "30d", "90d", "1y"]).default("7d") }),
+  z.object({ action: z.literal("game"), id: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER), range: z.enum(["24h", "7d", "30d", "90d", "1y"]).default("7d") }),
+  z.object({ action: z.literal("trending"), platform: z.enum(["all", "roblox", "uefn"]).default("all"), genre: z.string().max(80).default("all"), sort: z.enum(["ccu", "visits", "growth"]).default("ccu") }),
   z.object({ action: z.literal("poll") }),
   z.object({ action: z.literal("pulse") }),
 ]);
@@ -169,9 +171,15 @@ Deno.serve(async (req) => {
     const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false } });
     const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
     const { data: { user } } = token ? await anon.auth.getUser(token) : { data: { user: null } };
+    const { data: sub } = user ? await c.from("subscriptions").select("tier,status,current_period_end,stripe_subscription_id").eq("user_id", user.id).maybeSingle() : { data: null };
+    if (b.action === "trending") {
+      const full = !!user && meetsTier(sub, "starter");
+      const { data: rows, error } = await c.rpc("trending_feed", { _platform: b.platform, _genre: b.genre, _sort: b.sort, _limit: full ? 500 : 5 });
+      if (error) throw error;
+      return out({ rows: rows ?? [], full });
+    }
     if (GATED_RANGES.has(b.range)) {
       if (!user) return out({ error: "90d and 1y ranges are included with the Starter plan — sign in to continue." }, 401);
-      const { data: sub } = await c.from("subscriptions").select("tier,status,current_period_end,stripe_subscription_id").eq("user_id", user.id).maybeSingle();
       if (!meetsTier(sub, "starter")) {
         return out({ error: "90d and 1y ranges are included with the Starter plan ($15/mo) and above." }, 403);
       }
@@ -190,7 +198,7 @@ Deno.serve(async (req) => {
     const ranked = await pulse().catch(() => null);
     const pos = ranked ? ranked.games.filter((g) => g.id !== b.id && g.playing > live.playing).length + 1 : null;
     const rank = ranked && ranked.games.length ? { rank: pos, of: Math.max(ranked.games.length, pos ?? 0) } : null;
-    return out({ game: live, history: history ?? [], trackedSince: meta?.first_seen ?? null, rank });
+    return out({ game: live, history: history ?? [], trackedSince: meta?.first_seen ?? null, rank, ...protectedMetrics(history ?? [], b.range, !!user, sub) });
   } catch (e) {
     console.error("[rbx]", e);
     return out({ error: e instanceof Error ? e.message : "Failed" }, 500);

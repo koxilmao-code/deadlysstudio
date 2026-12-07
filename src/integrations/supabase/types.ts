@@ -1727,9 +1727,22 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      talent_review_is_publishable: {
+        Args: { _review: string }
+        Returns: boolean
+      }
       tier_rank: {
         Args: { _t: Database["public"]["Enums"]["plan_tier"] }
         Returns: number
+      }
+      trending_feed: {
+        Args: {
+          _genre: string
+          _limit: number
+          _platform: string
+          _sort: string
+        }
+        Returns: Json
       }
     }
     Enums: {

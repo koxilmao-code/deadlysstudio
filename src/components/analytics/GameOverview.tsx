@@ -4,8 +4,7 @@ import { ArrowDown, ArrowUp, Clock, Lock, TrendingDown, TrendingUp } from "lucid
 import { Button } from "@/components/ui/button";
 import { atLeast, useSession } from "@/hooks/useSession";
 import {
-  avgCcu, changeSince, compact, latestComplete, monthlyRevenue, pctChange, periods, robuxFor, unitFor,
-  DEVEX_USD_PER_ROBUX, type GameReport, type Range,
+  changeSince, compact, latestComplete, pctChange, periods, unitFor, type GameReport, type Range,
 } from "@/lib/rbx";
 import { BarsCard, LineCard, type Datum } from "./charts";
 
@@ -62,7 +61,7 @@ function PaidLock() {
 
 export function GameOverview({ report, range, rangeControl }: { report: GameReport; range: Range; rangeControl: ReactNode }) {
   const { session, tier } = useSession();
-  const paid = !!session && atLeast(tier, "starter");
+  const paid = !!session && atLeast(tier, "starter") && !!report.revenue;
   const { game: g, history: h, rank } = report;
   const unit = unitFor(range);
   const hourly = unit === "hour";
@@ -82,10 +81,10 @@ export function GameOverview({ report, range, rangeControl }: { report: GameRepo
       avgBars: toBars((p) => Math.round(p.avg)),
       peakBars: toBars((p) => p.peak),
       visitBars: toBars((p) => p.visits),
-      revBars: toBars((p) => robuxFor(p.hours) * DEVEX_USD_PER_ROBUX),
-      rev: monthlyRevenue(avgCcu(h)),
+      revBars: report.revenue?.bars ?? [],
+      rev: report.revenue?.monthly,
     };
-  }, [h, unit, range]);
+  }, [h, unit, range, report.revenue]);
 
   const enough = v.ps.length >= 2;
   const periodWord = UNIT_WORD[unit];
@@ -118,7 +117,7 @@ export function GameOverview({ report, range, rangeControl }: { report: GameRepo
         </Card>
 
         <Card title="Robux" badge={<span className="rounded-full bg-gold/10 px-2.5 py-1 text-xs font-medium text-gold">Estimate</span>}>
-          {paid ? (
+          {paid && v.rev ? (
             <>
               <Big extra={<span className="text-sm text-muted-foreground">a month</span>}>≈{usd(v.rev.usd)}</Big>
               <Sub>R$ {exact(v.rev.robux)} est. · DevEx value, not verified earnings</Sub>

@@ -1,0 +1,7 @@
+ALTER POLICY "Creators apply to open roles" ON public.talent_applications WITH CHECK (auth.uid() = applicant_id AND status = 'pending' AND EXISTS (SELECT 1 FROM public.talent_jobs j WHERE j.id = talent_applications.job_id AND j.status = 'open' AND j.owner_id <> auth.uid()));
+CREATE OR REPLACE FUNCTION public.is_staff(_user_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+ SELECT auth.uid() IS NOT NULL AND (_user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id=auth.uid() AND r.role IN ('owner','admin'))) AND EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id=_user_id AND r.role IN ('owner','admin','management','designer','customer_support','staff'));
+$$;
+ALTER POLICY "Talent profiles are public" ON public.talent_profiles USING (user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=talent_profiles.user_id AND p.is_public));
+ALTER POLICY "Portfolios are public" ON public.talent_portfolio_items USING (user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.talent_profiles t JOIN public.profiles p ON p.id=t.user_id WHERE t.user_id=talent_portfolio_items.user_id AND p.is_public));
+ALTER POLICY "Studio reviews are public" ON public.talent_reviews USING (reviewer_id=auth.uid() OR studio_id=auth.uid() OR EXISTS (SELECT 1 FROM public.talent_jobs j JOIN public.talent_applications a ON a.job_id=j.id WHERE j.id=talent_reviews.job_id AND j.status='closed' AND j.owner_id=talent_reviews.studio_id AND a.applicant_id=talent_reviews.reviewer_id AND a.status='hired'));

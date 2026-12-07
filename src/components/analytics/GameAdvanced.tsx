@@ -5,7 +5,7 @@ import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { atLeast, useSession, type Tier } from "@/hooks/useSession";
 import {
-  avgCcu, compact, likeRatio, momentum, monthlyRevenue, peakCcu, playerHours, visitsPerDay,
+  avgCcu, compact, likeRatio, peakCcu,
   ROBUX_PER_PLAYER_HOUR, DEVEX_USD_PER_ROBUX, type GameReport, type Point, type Range,
 } from "@/lib/rbx";
 
@@ -65,8 +65,7 @@ function Locked({ min, children }: { min: Tier; children: ReactNode }) {
   if (session && atLeast(tier, min)) return <>{children}</>;
   return (
     <div className="relative">
-      <div aria-hidden className="pointer-events-none select-none blur-sm">{children}</div>
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/60 p-4 text-center">
+      <div className="flex min-h-32 flex-col items-center justify-center gap-3 bg-background/60 p-4 text-center">
         <Lock className="h-4 w-4" />
         <p className="text-sm">{session ? `Unlock with ${min === "free" ? "a free account" : "Starter — $15/mo"}` : min === "free" ? "Sign in free to unlock" : "Starter plan required"}</p>
         <Button asChild size="sm">
@@ -104,8 +103,10 @@ export function GameAdvanced({ report, range, rangeControl }: { report: GameRepo
   const g = report.game;
   const m = useMemo(() => {
     const avg = avgCcu(h);
-    return { avg, peak: peakCcu(h), hours: playerHours(h), mom: momentum(h), vpd: visitsPerDay(h), rev: monthlyRevenue(avg) };
+    return { avg, peak: peakCcu(h) };
   }, [h]);
+  const engagement = report.engagement;
+  const revenue = report.revenue?.monthly;
   const ratio = likeRatio(g.up_votes, g.down_votes);
 
   return (
@@ -133,22 +134,22 @@ export function GameAdvanced({ report, range, rangeControl }: { report: GameRepo
       <h2 className="mt-14 border-b border-border pb-3 text-xl font-medium">Engagement</h2>
       <div className="mt-4">
         <Locked min="free">
-          <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3">
-            <Cell label={`Play hours · ${range}`} value={compact(m.hours)} hint="time-weighted from CCU samples" />
-            <Cell label="Momentum" value={<span className={m.mom == null ? "" : m.mom >= 0 ? "text-neon" : "text-destructive"}>{pct(m.mom)}</span>} hint="avg CCU, 2nd half vs 1st half" />
-            <Cell label="Visits / day" value={compact(m.vpd)} hint="growth across the window" />
-          </div>
+          {engagement && <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3">
+            <Cell label={`Play hours · ${range}`} value={compact(engagement.hours)} hint="time-weighted from CCU samples" />
+            <Cell label="Momentum" value={<span className={engagement.momentum == null ? "" : engagement.momentum >= 0 ? "text-neon" : "text-destructive"}>{pct(engagement.momentum)}</span>} hint="avg CCU, 2nd half vs 1st half" />
+            <Cell label="Visits / day" value={compact(engagement.visitsPerDay)} hint="growth across the window" />
+          </div>}
         </Locked>
       </div>
 
       <h2 className="mt-14 border-b border-border pb-3 text-xl font-medium">Estimated revenue</h2>
       <div className="mt-4">
         <Locked min="starter">
-          <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3">
-            <Cell label="Est. monthly Robux" value={`R$ ${compact(m.rev.robux)}`} />
-            <Cell label="Est. monthly USD (DevEx)" value={`$${compact(m.rev.usd)}`} hint={`likely range $${compact(m.rev.low)} – $${compact(m.rev.high)}`} />
-            <Cell label="Est. yearly USD" value={`$${compact(m.rev.usd * 12)}`} />
-          </div>
+          {revenue && <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3">
+            <Cell label="Est. monthly Robux" value={`R$ ${compact(revenue.robux)}`} />
+            <Cell label="Est. monthly USD (DevEx)" value={`$${compact(revenue.usd)}`} hint={`likely range $${compact(revenue.low)} – $${compact(revenue.high)}`} />
+            <Cell label="Est. yearly USD" value={`$${compact(revenue.usd * 12)}`} />
+          </div>}
         </Locked>
         <p className="mt-3 text-xs text-muted-foreground">
           Roblox does not publish revenue. Estimates use average CCU × {ROBUX_PER_PLAYER_HOUR} R$ per player-hour, converted at the DevEx rate (${DEVEX_USD_PER_ROBUX}/R$). Treat them as a ballpark, not an exact figure.

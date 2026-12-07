@@ -150,36 +150,26 @@ export function AnalyticsView({ mode }: { mode: "analytics" | "revenue" | "perfo
 }
 
 type Row = Game & { latest?: Snapshot; growth?: number | null };
-function usePublicGames() {
+function usePublicGames(platform: string, genre: string, sort: string) {
+  const { session, tier } = useSession();
   return useQuery({
-    queryKey: ["public-games"],
+    queryKey: ["public-games", platform, genre, sort, session?.user.id, tier],
     queryFn: async () => {
-      const { data: games, error } = await supabase.from("games").select("*").eq("is_public", true).limit(500);
+      const { data, error } = await supabase.functions.invoke<{ rows: Row[]; full: boolean }>("rbx", { body: { action: "trending", platform, genre, sort } });
       if (error) throw error;
-      const ids = (games ?? []).map((g) => g.id);
-      const { data: snaps } = ids.length
-        ? await supabase.from("public_game_metrics").select("*").in("game_id", ids).gte("captured_at", new Date(Date.now() - 14 * 864e5).toISOString()).order("captured_at")
-        : { data: [] as any[] };
-      return (games as Game[]).map<Row>((g) => {
-        const s = (snaps ?? []).filter((x: any) => x.game_id === g.id) as Snapshot[];
-        const first = s.find((x) => x.visits != null), latest = s[s.length - 1];
-        return { ...g, latest, growth: first && latest?.visits && first.visits && first !== latest ? (latest.visits - first.visits) / first.visits : null };
-      });
+      if (!data) throw new Error("Could not load trending games");
+      return data;
     },
   });
 }
 
 export function Trending() {
-  const { tier } = useSession();
-  const q = usePublicGames();
   const [platform, setPlatform] = useState("all");
   const [genre, setGenre] = useState("all");
   const [sort, setSort] = useState<"growth" | "ccu" | "visits">("ccu");
-  const rows = (q.data ?? [])
-    .filter((g) => (platform === "all" || g.platform === platform) && (genre === "all" || g.genre === genre))
-    .sort((a, b) => Number(sort === "growth" ? b.growth ?? -1e9 : b.latest?.[sort] ?? -1) - Number(sort === "growth" ? a.growth ?? -1e9 : a.latest?.[sort] ?? -1));
-  const full = atLeast(tier, "starter");
-  const shown = full ? rows : rows.slice(0, 5);
+  const q = usePublicGames(platform, genre, sort);
+  const full = q.data?.full ?? false;
+  const shown = q.data?.rows ?? [];
   const Sel = ({ v, set, opts }: { v: string; set: (x: any) => void; opts: [string, string][] }) => (
     <select value={v} onChange={(e) => set(e.target.value)} className="h-9 border border-border bg-background px-3 text-sm">{opts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
   );
@@ -193,7 +183,7 @@ export function Trending() {
         </div>
       </PageHead>
       <Panel>
-        {!shown.length ? <p className="text-sm text-muted-foreground">No public games match these filters yet.</p> : (
+        {q.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : q.isError ? <p className="text-sm text-destructive">Could not load trending games. Please try again.</p> : !shown.length ? <p className="text-sm text-muted-foreground">No public games match these filters yet.</p> : (
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[11px] uppercase text-muted-foreground"><th className="pb-2">#</th><th>Game</th><th>Platform</th><th>Category</th><th className="text-right">CCU</th><th className="text-right">Visits</th><th className="text-right">14d growth</th></tr></thead>
             <tbody>{shown.map((g, i) => (
@@ -207,7 +197,7 @@ export function Trending() {
               </tr>))}</tbody>
           </table>
         )}
-        {!full && rows.length > 5 && <p className="mt-4 text-xs text-muted-foreground">Showing top 5. The full trending feed is included from the Starter plan.</p>}
+        {!full && shown.length === 5 && <p className="mt-4 text-xs text-muted-foreground">Showing top 5. The full trending feed is included from the Starter plan.</p>}
       </Panel>
     </>
   );

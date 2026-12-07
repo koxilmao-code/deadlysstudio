@@ -8,9 +8,11 @@ export function loadResources() {
     if (!wasm.ok) throw new Error("Renderer unavailable");
     await initWasm(await wasm.arrayBuffer());
     return Promise.all([
-      "montserrat/Montserrat%5Bwght%5D.ttf", "lilitaone/LilitaOne-Regular.ttf", "bebasneue/BebasNeue-Regular.ttf",
-    ].map(async (path) => {
-      const response = await fetch(`https://raw.githubusercontent.com/google/fonts/main/ofl/${path}`);
+      "https://raw.githubusercontent.com/JulietaUla/Montserrat/master/fonts/ttf/Montserrat-Black.ttf",
+      "https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf",
+      "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf",
+    ].map(async (url) => {
+      const response = await fetch(url);
       if (!response.ok) throw new Error("Font unavailable");
       return new Uint8Array(await response.arrayBuffer());
     }));
@@ -39,11 +41,14 @@ export function renderStage(image: string, d: IconDesign, size: number, fontBuff
     <path d="${SAND[d.glass === "solid" ? "solid" : "outline"]}" fill="${extra ? color : sand}" stroke="${extra ? color : sand}"/>
   </g>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-    <defs><filter id="shadow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur in="SourceAlpha" stdDeviation="${d.shadowBlur / 100 * size / 2}"/><feOffset dy="${d.shadowOffset / 100 * size}"/><feFlood flood-color="${d.shadowColor}"/><feComposite operator="in" in2="offsetblur"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <defs><filter id="shadow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="${d.shadowBlur / 100 * size / 2}" result="blur"/><feOffset in="blur" dy="${d.shadowOffset / 100 * size}" result="offsetblur"/><feFlood flood-color="${d.shadowColor}"/><feComposite operator="in" in2="offsetblur"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
     <image width="${size}" height="${size}" xlink:href="data:image/png;base64,${image}"/>
     <rect width="${size}" height="${size}" fill="${d.dimColor}" opacity="${d.dim / 100}"/>
     ${d.glass === "none" ? "" : `<g filter="url(#shadow)"><g transform="translate(${d.glassX / 100 * size - 30 * k} ${d.glassY / 100 * size - 50 * k}) scale(${k})">${outline > 0 ? glass(d.outlineColor, d.outlineColor, outline / k) : ""}${glass(d.glassColor, d.sandColor, 0)}</g></g>`}
-    <text x="${d.textX / 100 * size}" y="${d.textY / 100 * size}" dy=".35em" text-anchor="middle" font-family="${family}" font-weight="${FONTS[d.font].weight}" font-size="${textSize}" fill="${d.textColor}" stroke="${d.outlineColor}" stroke-width="${outline * 2}" stroke-linejoin="round" paint-order="stroke fill" filter="url(#shadow)">${text}</text>
+    <g filter="url(#shadow)" font-family="${family}" font-weight="${FONTS[d.font].weight}" font-size="${textSize}" text-anchor="middle">
+      <text x="${d.textX / 100 * size}" y="${d.textY / 100 * size}" dy=".35em" fill="${d.textColor}" stroke="${d.outlineColor}" stroke-width="${outline * 2}" stroke-linejoin="round">${text}</text>
+      <text x="${d.textX / 100 * size}" y="${d.textY / 100 * size}" dy=".35em" fill="${d.textColor}">${text}</text>
+    </g>
   </svg>`;
   const renderer = new Resvg(svg, options);
   const result = renderer.render();

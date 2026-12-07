@@ -142,13 +142,13 @@ function Editor({ advanced }: { advanced: boolean }) {
     setSaved(next); localStorage.setItem(SAVED_KEY, JSON.stringify(next));
   };
 
-  const requestExport = async (action: "single" | "pack", exportSize: number): Promise<Blob> => {
+  const requestExport = async (action: "single" | "pack", exportSize: number, stage?: number): Promise<Blob> => {
     if (!source) throw new Error("Upload your icon first.");
     const form = new FormData();
     // Send only the unmodified base image; the server renders every overlay.
     const base = await exportIcon(source, { ...BASE, glass: "none", text: "", dim: 0, shadowBlur: 0, shadowOffset: 0 }, 1024, "png");
     form.append("image", base, "icon.png");
-    form.append("settings", JSON.stringify({ action, format: fmt, size: exportSize, design: d }));
+    form.append("settings", JSON.stringify({ action, stage, format: fmt, size: exportSize, design: d }));
     const { data, error } = await supabase.functions.invoke<Blob>("icon-export", { body: form });
     if (error) {
       const response = (error as { context?: Response }).context;
@@ -170,7 +170,11 @@ function Editor({ advanced }: { advanced: boolean }) {
     if (!advanced || !source) return;
     setBusy(true); setPack(null);
     try {
-      setPack(await requestExport("pack", size));
+      const { default: JSZip } = await import("jszip");
+      const zip = new JSZip();
+      // Each stage is rendered and authorized by the server; only archive assembly is local.
+      for (const [i, text] of COUNTDOWN_STAGES.entries()) zip.file(exportName(text, fmt, i), await requestExport("pack", size, i));
+      setPack(await zip.generateAsync({ type: "blob", compression: "STORE" }));
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
 

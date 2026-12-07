@@ -1,7 +1,6 @@
-import { createClient } from "npm:@supabase/supabase-js@2.57.2";
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { createClient } from "npm:@supabase/supabase-js@2.119.0";
+import { corsHeaders } from "npm:@supabase/supabase-js@2.119.0/cors";
 import { z } from "npm:zod@3.23.8";
-import JSZip from "npm:jszip@3.10.1";
 import encodeJpeg, { init as initJpeg } from "npm:@jsquash/jpeg@1.6.0/encode.js";
 import encodeWebp, { init as initWebp } from "npm:@jsquash/webp@1.5.0/encode.js";
 import { meetsTier } from "../_shared/access.ts";
@@ -10,7 +9,7 @@ import { BASE, COUNTDOWN_STAGES, exportName, LIMITS, normalizeDesign } from "../
 import { loadResources, renderStage } from "./render.ts";
 
 const reply = (error: string, status: number) => new Response(JSON.stringify({ error }), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-const RequestBody = z.object({ action: z.enum(["single", "pack"]), format: z.enum(["png", "jpeg", "webp"]), size: z.union([z.literal(512), z.literal(1024)]), design: z.record(z.unknown()) });
+const RequestBody = z.object({ action: z.enum(["single", "pack"]), stage: z.number().int().min(0).max(11).default(0), format: z.enum(["png", "jpeg", "webp"]), size: z.union([z.literal(512), z.literal(1024)]), design: z.record(z.unknown()) });
 let jpegReady: Promise<void> | null = null;
 let webpReady: Promise<void> | null = null;
 async function initEncoder(format: string) {
@@ -76,21 +75,15 @@ Deno.serve(async (req) => {
     let binary = "";
     for (let i=0; i<bytes.length; i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
     const base64 = btoa(binary);
-    const zip = new JSZip();
-    const stages = b.action === "pack" ? COUNTDOWN_STAGES : [design.text];
-    let single: Uint8Array | null = null;
-    for (const [i, text] of stages.entries()) {
+    const text = b.action === "pack" ? COUNTDOWN_STAGES[b.stage] : design.text;
+    if (text === undefined) return reply("Invalid countdown stage", 400);
       const rendered = renderStage(base64, { ...design, text }, b.size, fonts);
+      let output: Uint8Array;
       try {
         const pixels = { data: new Uint8ClampedArray(rendered.pixels), width: rendered.width, height: rendered.height };
-        const output = b.format === "png" ? rendered.asPng() : new Uint8Array(await (b.format === "jpeg" ? encodeJpeg(pixels, { quality: 92 }) : encodeWebp(pixels, { quality: 92 })));
-        if (b.action === "pack") zip.file(exportName(text, b.format, i), output);
-        else single = output;
+        output = b.format === "png" ? rendered.asPng() : new Uint8Array(await (b.format === "jpeg" ? encodeJpeg(pixels, { quality: 92 }) : encodeWebp(pixels, { quality: 92 })));
       } finally { rendered.free(); }
-    }
-    const output = b.action === "pack" ? await zip.generateAsync({ type: "uint8array", compression: "STORE" }) : single;
-    if (!output) return reply("Export failed", 500);
-    const filename = b.action === "pack" ? `outrun-countdown-pack-${b.format}.zip` : exportName(design.text, b.format);
+    const filename = exportName(text, b.format, b.action === "pack" ? b.stage : undefined);
     return new Response(output, { headers: { ...corsHeaders, "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("icon-export failed", error instanceof Error ? error.message : "Unknown failure");

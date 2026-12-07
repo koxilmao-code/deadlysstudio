@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobSchema, profileSchema } from "./talent";
+import { contactHref, jobSchema, profileSchema } from "./talent";
 
 const profile = {
   headline: "Gameplay scripter", skills: ["Scripter"], tools: ["Luau"], portfolio_url: "",
@@ -8,6 +8,13 @@ const profile = {
 const job = { studio_name: "Outrun", title: "Gameplay scripter", role: "Scripter", description: "Build and polish a complete gameplay system.", payment_method: "USD", minimum_budget: 25, tools: ["Luau"] };
 
 describe("Outrun Talent rules", () => {
+  it("routes Discord contacts to the official Outrun server", () => {
+    expect(contactHref("discord", "creator.name")).toBe("https://discord.gg/XaBqumeerm");
+    expect(contactHref("discord", "another.creator")).toBe("https://discord.gg/XaBqumeerm");
+    expect(contactHref("discord", null)).toBeNull();
+    expect(contactHref(null, "creator.name")).toBeNull();
+  });
+
   it("requires a valid Discord username rather than a URL", () => {
     expect(profileSchema.safeParse(profile).success).toBe(true);
     expect(profileSchema.safeParse({ ...profile, contact_value: "https://discord.gg/example" }).success).toBe(false);

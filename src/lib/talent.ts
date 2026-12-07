@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const TALENT_DISCORD_INVITE = "https://discord.gg/XaBqumeerm";
+
 export const SKILLS = ["Scripter", "Builder", "UI Designer", "3D / Blender Artist", "Sound Designer", "VFX Artist", "Animator", "Producer"] as const;
 export const TOOLS = ["Luau", "Knit", "ProfileService", "Blender", "Substance Painter", "Roact", "React", "After Effects"] as const;
 export const AVAILABILITY = [
@@ -63,7 +65,8 @@ export function contactLabel(method: string | null, value: string | null) {
 }
 
 export function contactHref(method: string | null, value: string | null) {
-  if (!method || !value || method === "discord") return null;
+  if (!method || !value) return null;
+  if (method === "discord") return TALENT_DISCORD_INVITE;
   if (method === "email") return `mailto:${value}`;
   return value;
 }

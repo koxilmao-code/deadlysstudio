@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type PortfolioItem = {
   id: string; user_id: string; kind: "roblox" | "video" | "model" | "audio" | "image" | "link";
-  title: string; description: string | null; media_path: string | null; external_url: string | null; created_at: string;
+  title: string; description: string | null; media_path: string | null; external_url: string | null; position: number; created_at: string;
 };
 
 function SignedMedia({ item }: { item: PortfolioItem }) {

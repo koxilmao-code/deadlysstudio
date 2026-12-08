@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { BarChart3, Brush, CreditCard, Home, LayoutDashboard, Search, Users } from "lucide-react";
+import { BarChart3, BriefcaseBusiness, Brush, CreditCard, Home, LayoutDashboard, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSession } from "@/hooks/useSession";
@@ -10,6 +10,7 @@ const PILLS = [
   { to: "/#charts", label: "Charts" },
   { to: "/#analytics", label: "Analytics" },
   { to: "/#creative", label: "Creative" },
+  { to: "/talent", label: "Talent" },
   { to: "/pricing", label: "Pricing" },
   { to: "/#team", label: "Team" },
 ];
@@ -18,6 +19,7 @@ const RAIL = [
   { to: "/#search", label: "Search games", icon: Search },
   { to: "/#charts", label: "Live charts", icon: BarChart3 },
   { to: "/#creative", label: "Creative", icon: Brush },
+  { to: "/talent", label: "Outrun Talent", icon: BriefcaseBusiness },
   { to: "/pricing", label: "Pricing", icon: CreditCard },
   { to: "/#team", label: "Team", icon: Users },
   { to: "/exchange", label: "Dashboard", icon: LayoutDashboard },
@@ -111,6 +113,8 @@ export function PublicFooter() {
       <div className="studio-shell flex flex-col gap-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3"><Logo /><p>© 2026 Outrun Services. Not affiliated with Roblox Corporation.</p></div>
         <div className="flex flex-wrap gap-5">
+          <Link to="/talent" className="transition-colors hover:text-foreground">Talent</Link>
+          <Link to="/developers/api" className="transition-colors hover:text-foreground">Developer API</Link>
           <Link to="/pricing" className="transition-colors hover:text-foreground">Pricing</Link>
           <Link to="/review" className="transition-colors hover:text-foreground">Free game review</Link>
           <Link to="/jobs" className="transition-colors hover:text-foreground">Careers</Link>

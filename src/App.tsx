@@ -17,6 +17,8 @@ import { AnalyticsView, Competitors, Trending } from "./pages/exchange/Insights"
 import { ABTesting, CreativeStudio, CreatorProfile, Marketplace, Subscription } from "./pages/exchange/Commerce";
 import Developers from "./pages/Developers";
 import DeveloperPortal from "./pages/exchange/DeveloperPortal";
+import Talent from "./pages/Talent";
+import TalentProfile from "./pages/TalentProfile";
 import NotFound from "./pages/NotFound";
 import { lazy, Suspense } from "react";
 
@@ -39,6 +41,8 @@ const App = () => (
             <Route path="/jobs" element={<Jobs />} />
             <Route path="/developers" element={<Developers />} />
             <Route path="/developers/api" element={<Developers />} />
+            <Route path="/talent" element={<Talent />} />
+            <Route path="/talent/:id" element={<TalentProfile />} />
             <Route path="/exchange" element={<ExchangeLayout />}>
               <Route index element={<Overview />} />
               <Route path="analytics" element={<AnalyticsView mode="analytics" />} />

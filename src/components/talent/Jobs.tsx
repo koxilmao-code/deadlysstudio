@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Empty, Field, Retry, selectClass, Tags, TalentDialog } from "./Fields";
 import type { TalentApplication, TalentJob, TalentProfile } from "./types";
 
-const blankJob = { studio_name: "", title: "", role: "Scripter", description: "", payment_method: "USD" as const, minimum_budget: "50", tools: [] as string[] };
+const blankJob = { studio_name: "", title: "", role: "Scripter", description: "", payment_method: "USD" as "USD" | "Robux" | "DevEx" | "Percentage", minimum_budget: "50", tools: [] as string[] };
 
 export function JobForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { session } = useSession();

@@ -14,7 +14,7 @@ import type { PublicProfile, TalentProfile } from "./types";
 
 const blank = {
   headline: "", skills: [] as string[], tools: [] as string[], portfolio_url: "", rate: "",
-  availability: "open" as const, contact_method: "discord" as const, contact_value: "", roblox_username: "",
+  availability: "open" as "open" | "full_time" | "busy", contact_method: "discord" as "discord" | "x" | "email" | "website", contact_value: "", roblox_username: "",
 };
 
 export function ProfileEditor({ profile, baseProfile }: { profile: TalentProfile | null; baseProfile: PublicProfile | null }) {
